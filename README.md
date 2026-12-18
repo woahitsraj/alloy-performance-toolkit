@@ -1,5 +1,9 @@
 # Alloy Performance Toolkit
 
+**[Download the Mac installer (.zip)](https://github.com/woahitsraj/alloy-performance-toolkit/releases/latest/download/Alloy-Performance-Toolkit.zip)** · [Release notes and checksums](https://github.com/woahitsraj/alloy-performance-toolkit/releases/latest)
+
+Apple silicon · macOS 15+ · No Terminal, developer tools or Python required.
+
 Adds frame generation, input latency, shader caching and local save backups to the Compatibility tab in Mac Steam. The toolkit uses Alloy's DXMT libraries with the NotProton CrossOver runner. No game files, runtime binaries or saves are bundled.
 
 Install once. The controls appear automatically for existing and future games on the supported runner. Steam remembers each game's choices independently. A new game starts with the toolkit features off.
@@ -12,43 +16,25 @@ Use an **Apple silicon Mac running macOS 15 or later**. The toolkit targets x86-
 
 1. Install [Steam for Mac](https://store.steampowered.com/about/), [CrossOver 26.3](https://www.codeweavers.com/crossover) and [NotProton 1.3.1](https://github.com/NotProtonNot/NotProton/releases/tag/v1.3.1). Complete NotProton setup with the **CrossOver 26.3.0.39832 Rosetta** runner. Check that the runner appears in Steam under **Settings → Compatibility**.
 2. Download [Alloy 3.0.2](https://github.com/FlakeIdea/alloy/releases/tag/v3.0.2) and put `Alloy.app` in `/Applications`. Open Alloy and choose **Setup → Install Everything** to download its engine and set up Rosetta. The installer looks for the `alloy-dxmt-dx12-3.0.2-cx26.3-4` runtime. Keep Alloy installed. You can skip installing Windows Steam and adding games in Alloy.
-3. In Terminal, run `xcode-select -p`. If it reports that no developer directory is active, run `xcode-select --install` and finish the installation before continuing. The toolkit uses Git, Python 3 and Clang from Apple's developer tools.
-4. Finish any active game, wait for Steam Cloud to sync and quit Steam completely with **Steam → Quit Steam**.
+3. Close any games, wait for Steam Cloud to finish syncing, then choose **Steam → Quit Steam**.
 
-### 2. Build and install the toolkit
+### 2. Install the plugin
 
-Run these commands in Terminal. They create a folder in your home directory. Keep it for updates and removal. If you cloned the project elsewhere, use that folder in the commands below.
+1. **[Download Alloy Performance Toolkit](https://github.com/woahitsraj/alloy-performance-toolkit/releases/latest/download/Alloy-Performance-Toolkit.zip)**. If you see a ZIP in Downloads, double-click it to extract the app.
+2. Open **Alloy Performance Toolkit** and click **Install**. The installer checks your setup and registers the plugin in your own NotProton folder. You can keep the installer in Downloads or move it to Applications.
+3. Click **Open Steam** and [configure a game](#configure-in-steam).
 
-```sh
-cd ~
-git clone https://github.com/woahitsraj/alloy-performance-toolkit.git
-cd alloy-performance-toolkit
-./toolkit.py install
-./toolkit.py check
-```
-
-The installer builds the adapter locally, copies graphics libraries from your Alloy installation and registers the controls under `~/Library/Application Support/notproton`. Run it as your normal user, without `sudo`.
-
-The check should print **Alloy Performance Toolkit installed for all compatible games.** Game statistics appear after you use the toolkit. Reopen Steam and [configure a game](#configure-in-steam).
-
-### Troubleshooting
-
-- **Alloy library or runtime missing**. Check that Alloy is in Applications and that its engine has finished downloading. You can check the installed engine folder with `ls "$HOME/Library/Application Support/Alloy/Runtimes"`.
-- **Missing NotProton CrossOver runner**. Check the build and Rosetta selection in NotProton. Installing CrossOver by itself does not create the runner.
-- **No Alloy controls**. Fully quit and reopen Steam. Check that the game is using the Windows version and the supported NotProton runner. Choose DXMT under **Graphics** to reveal the graphics controls.
+**First open** · The current installer is signed with Developer ID and has not been notarized by Apple. If macOS says it cannot verify the app, open **System Settings → Privacy & Security** after trying to launch it. Choose **Open Anyway** only if you trust this release. See [Apple’s guidance](https://support.apple.com/en-us/102445). Stop if macOS reports malware or a damaged app.
 
 ### Update
 
-Quit Steam, open the folder you cloned and run the following commands.
+Quit Steam, [download the latest installer](https://github.com/woahitsraj/alloy-performance-toolkit/releases/latest/download/Alloy-Performance-Toolkit.zip), open the new copy and click **Update**. This also upgrades the original source installation. It keeps save archives, shader copies and Steam settings. If you previously specified a custom save folder, confirm that automatic detection includes it.
 
-```sh
-cd ~/alloy-performance-toolkit
-git pull --ff-only
-./toolkit.py install
-./toolkit.py check
-```
+### Troubleshooting
 
-The installer retires the old game list. Earlier backup archives remain readable. If you had a custom save folder, verify that automatic detection includes it.
+- **Missing Alloy library or runtime**. Put Alloy 3.0.2 in Applications and let **Setup → Install Everything** finish.
+- **Missing NotProton CrossOver runner**. Check the build and Rosetta selection in NotProton. Installing CrossOver by itself does not create the runner.
+- **No Alloy controls**. Fully quit and reopen Steam. Check that the game uses the Windows version and the supported NotProton runner. Choose DXMT under **Graphics** to reveal the graphics controls.
 
 ## Configure in Steam
 
@@ -68,7 +54,7 @@ The installer retires the old game list. Earlier backup archives remain readable
 | MetalFX Upscaling | Off | Try upscaling from a lower resolution if the game struggles. |
 | Metal HUD | Optional | Shows performance while playing. |
 
-The last four controls come from NotProton. Frame generation may pause automatically. Run `./toolkit.py check` for the latest logged settings, generated frame counts and archive counts by Steam App ID. “Made” counts generated frames. “Shown” counts displayed frames. These logs do not measure controller latency.
+The last four controls come from NotProton. Frame generation may pause automatically. To check frame generation, use Finder’s **Go → Go to Folder** to open `~/Library/Application Support/notproton/launchers`. In the game’s Steam App ID folder, open `notproton-wine.log` and search for `[Alloy] Frame generation`. “Made” counts generated frames. “Shown” counts displayed frames. These logs do not measure controller latency.
 
 ## Automatic detection and recovery
 
@@ -84,18 +70,26 @@ Restoring saves is manual. If Steam Cloud asks which version to keep, check the 
 
 ## Switch back or uninstall
 
-For each game using the toolkit, turn off backups, caching and frame generation, choose **Game default** for input latency and select a standard graphics backend. Switching to D3DMetal hides the DXMT controls. Quit Steam and run the following commands to remove the toolkit.
-
-```sh
-cd ~/alloy-performance-toolkit
-./toolkit.py rollback
-```
-
-Reopen Steam. Save archives, shader copies and the graphics snapshot remain on disk.
+For each game using the toolkit, turn off backups, caching and frame generation, choose **Game default** for input latency and select a standard graphics backend. Switching to D3DMetal hides the DXMT controls. Quit Steam, open [Alloy Performance Toolkit](https://github.com/woahitsraj/alloy-performance-toolkit/releases/latest/download/Alloy-Performance-Toolkit.zip) again and click **Uninstall**. Reopen Steam. Save archives, shader copies and the graphics snapshot remain on disk.
 
 ## Development
 
-Run `/usr/bin/python3 -m unittest -v`. The native adapter combines the queue limit with NotProton's DXMT settings and locates Metal when the Steam overlay is present. It uses an internal Alloy entry point that may change on updates. See [Alloy](https://github.com/FlakeIdea/alloy) and [NotProton](https://github.com/NotProtonNot/NotProton).
+Build and test on an Apple silicon Mac with Swift 6 and Apple’s Command Line Tools.
+
+```sh
+./scripts/build.sh 0.0.0
+./scripts/test.sh
+```
+
+This creates an ad hoc signed app and ZIP in `build/`. Tests use a temporary NotProton installation. The optional `./toolkit.py check` command verifies installed files and prints game statistics for developers with Python 3.
+
+### Publishing a release
+
+On the signing Mac, start with a clean checkout of the published main branch. Authenticate the GitHub CLI and set `SIGN_ID` to the Developer ID Application identity. For notarization, configure a Keychain profile with `xcrun notarytool store-credentials` and set `NOTARY_PROFILE` to its name. Without a profile the release notes disclose the first-open warning.
+
+Run `./scripts/release.sh 0.1.1` with the next version. It signs and tests the build locally, uploads the ZIP and SHA-256 checksum to a draft, and pushes the version tag. [GitHub Actions](.github/workflows/release.yml) verifies the target commit, version, checksum, Developer ID team and architectures, then runs installation tests before publishing. The signing key stays on the Mac. Forks must change the team ID in [the signature check](scripts/test.sh) to their own.
+
+The native adapter combines the queue limit with NotProton's DXMT settings and locates Metal when the Steam overlay is present. It uses an internal Alloy entry point that may change on updates. See [Alloy](https://github.com/FlakeIdea/alloy) and [NotProton](https://github.com/NotProtonNot/NotProton).
 
 ## License
 
