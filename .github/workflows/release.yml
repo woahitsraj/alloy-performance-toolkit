@@ -4,40 +4,51 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Retry an existing signed draft (e.g. v0.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.ref_type != 'tag'
+    if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: ./scripts/build.sh 0.0.0
       - run: ./scripts/test.sh
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     runs-on: macos-15
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Fetch signed installer from draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" == "$GITHUB_SHA" ]]
-          gh release download "$GITHUB_REF_NAME" --dir build --pattern 'Alloy-Performance-Toolkit.zip*'
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git fetch --no-tags origin "refs/tags/$TAG"
+          commit=$(git rev-parse FETCH_HEAD)
+          git diff --exit-code "$commit" HEAD -- Sources Toolkit.m scripts/build.sh scripts/icon.swift controls.conf variant.conf LICENSE
+          [[ "$(gh release view "$TAG" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" == "$commit" ]]
+          gh release download "$TAG" --dir build --pattern 'Alloy-Performance-Toolkit.zip*'
       - name: Verify release and test installation
-        run: ./scripts/test.sh "${GITHUB_REF_NAME#v}"
+        run: ./scripts/test.sh "${TAG#v}"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        run: gh release edit "$TAG" --draft=false --latest

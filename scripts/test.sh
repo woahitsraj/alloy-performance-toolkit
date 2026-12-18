@@ -14,8 +14,8 @@ if [[ -n "${1:-}" ]]; then
     codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "7HF3FFL9S6"' "$item"
   done
 fi
-lipo -verify_arch x86_64 "$app/Contents/Frameworks/Toolkit.dylib"
-lipo -verify_arch arm64 "$app/Contents/Helpers/Hook"
-lipo -verify_arch arm64 "$app/Contents/MacOS/Installer"
-swiftc -swift-version 6 -parse-as-library Sources/{Common,Installation,Hooks}.swift scripts/Smoke.swift -o "$tmp/smoke"
+lipo "$app/Contents/Frameworks/Toolkit.dylib" -verify_arch x86_64
+lipo "$app/Contents/Helpers/Hook" -verify_arch arm64
+lipo "$app/Contents/MacOS/Installer" -verify_arch arm64
+swiftc -target arm64-apple-macos15.0 -swift-version 6 -parse-as-library Sources/{Common,Installation,Hooks}.swift scripts/Smoke.swift -o "$tmp/smoke"
 "$tmp/smoke" "$app/Contents"
