@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #import <Metal/Metal.h>
 #import <objc/runtime.h>
 #include <crt_externs.h>
