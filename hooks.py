@@ -1,7 +1,6 @@
 #!/usr/bin/python3
 import hashlib
 import os
-import plistlib
 import re
 import shutil
 import sqlite3
@@ -24,10 +23,34 @@ def local(root, subpath):
     return path
 
 
+def save_files(user):
+    roots = ('Saved Games', 'Documents', 'AppData/Roaming', 'AppData/Local', 'AppData/LocalLow')
+    skip = {'temp', 'cache', 'caches', 'logs', 'crashes', 'crashdumps', 'webcache',
+            'gpucache', 'shadercache', 'microsoft', 'd3dscache', 'code cache'}
+    for subpath in roots:
+        root = user / subpath
+        if not root.is_dir() or root.resolve() != user.resolve() / subpath:
+            continue
+        cloud_dirs = set()
+        for directory, dirs, names in os.walk(root):
+            base = Path(directory)
+            dirs[:] = [d for d in dirs if not d.startswith('.') and d.lower() not in skip
+                       and not (base / d).is_symlink()]
+            parts = {p.lower() for p in base.relative_to(user).parts}
+            save_dir = parts & {'saved games', 'saves', 'save', 'savegames', 'savedata', 'save data'}
+            names = [n for n in names if not n.startswith('.') and not (base / n).is_symlink()
+                     and (base / n).is_file()]
+            if base != root and 'steam_autocloud.vdf' in names:
+                cloud_dirs.add(base)
+            cloud = any(d == base or d in base.parents for d in cloud_dirs)
+            for name in names:
+                if (save_dir or cloud or name.lower().endswith(('.sav', '.save', '.sl2', '.rpgsave', '.ess', '.fos'))
+                        or re.match(r'(?i)^(?:save|slot|autosave|quicksave|progress)', name)):
+                    yield base / name
+
+
 def backup(source, folder):
-    if not source.is_dir():
-        return
-    files = sorted(p for p in source.rglob('*') if p.is_file() and not p.is_symlink() and not p.name.startswith('.'))
+    files = sorted(save_files(source))
     if not files:
         return
     folder.mkdir(parents=True, exist_ok=True)
@@ -38,9 +61,12 @@ def backup(source, folder):
         with ZipFile(out, 'w', ZIP_DEFLATED, compresslevel=1) as z:
             for path in files:
                 name = str(path.relative_to(source))
-                data = path.read_bytes()
-                digest.update(name.encode() + b'\0' + hashlib.sha256(data).digest())
-                z.writestr(name, data)
+                checksum = hashlib.sha256()
+                with path.open('rb') as src, z.open(name, 'w', force_zip64=True) as dest:
+                    for chunk in iter(lambda: src.read(1024 * 1024), b''):
+                        checksum.update(chunk)
+                        dest.write(chunk)
+                digest.update(name.encode() + b'\0' + checksum.digest())
         key = digest.hexdigest()
         if old and old[-1].stem.endswith(key):
             with ZipFile(old[-1]) as z:
@@ -92,31 +118,36 @@ def copy_cache(source, target, restore):
     print('[Toolkit] Shader caches', 'restored' if restore else 'saved', count)
 
 
+def launch_exe(target):
+    name = target.replace('\\', '/').rsplit('/', 1)[-1]
+    if not re.fullmatch(r'[^/:]+\.exe', name, re.I):
+        raise ValueError('Expected a Windows executable')
+    return name
+
+
 def main():
     os.umask(0o077)
-    app = os.environ.get('SteamAppId') or os.environ['STEAM_COMPAT_APP_ID']
+    app = os.environ.get('SteamAppId') or os.environ.get('STEAM_COMPAT_APP_ID', '')
     if not re.fullmatch('[1-9][0-9]*', app):
         return
-    profile = plistlib.loads((ROOT / 'games.plist').read_bytes()).get(app)
-    if not profile:
-        return
     if sys.argv[1] == 'backup':
-        if profile.get('saves'):
-            compat = Path(os.environ['STEAM_COMPAT_DATA_PATH'])
-            if compat.name != app:
-                raise ValueError('Unexpected Steam prefix')
-            user = compat / 'pfx/drive_c/users/steamuser'
-            backup(local(user, profile['saves']), ROOT / 'Backups' / app)
-    else:
-        cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
-        if not cache.startswith('/'):
-            raise ValueError('Missing system cache location')
-        live = local(Path(cache) / 'dxmt', profile['exe'])
-        saved = ROOT / 'Shaders' / app
-        if sys.argv[2] == 'prelaunch':
-            copy_cache(saved, live, True)
-        elif sys.argv[2:4] == ['postexit', '0']:
-            copy_cache(live, saved, False)
+        compat = Path(os.environ['STEAM_COMPAT_DATA_PATH'])
+        if compat.name != app or not compat.is_absolute():
+            raise ValueError('Unexpected Steam prefix')
+        user = local(compat, 'pfx/drive_c/users/steamuser')
+        backup(user, ROOT / 'Backups' / app)
+        return
+
+    cache = subprocess.check_output(['/usr/bin/getconf', 'DARWIN_USER_CACHE_DIR'], text=True).strip()
+    if not cache.startswith('/'):
+        raise ValueError('Missing system cache location')
+    exe = launch_exe(sys.argv[-1])
+    live = local(Path(cache) / 'dxmt', exe)
+    saved = local(ROOT / 'Shaders', f'{app}/{exe}')
+    if sys.argv[2] == 'prelaunch':
+        copy_cache(saved, live, True)
+    elif sys.argv[2:4] == ['postexit', '0']:
+        copy_cache(live, saved, False)
 
 
 if __name__ == '__main__':

@@ -3,10 +3,20 @@
 #include <crt_externs.h>
 #include <dlfcn.h>
 
-static BOOL launching(NSString *exe) {
+static BOOL launchingGame(void) {
+    const char *install = getenv("STEAM_COMPAT_INSTALL_PATH");
+    if (!install || *install != '/') return NO;
+    NSString *root = [@(install).stringByResolvingSymlinksInPath stringByAppendingString:@"/"];
     for (char **arg = *_NSGetArgv(); *arg; ++arg) {
-        const char *name = strrchr(*arg, '\\') ?: strrchr(*arg, '/');
-        if (!strcasecmp(name ? name + 1 : *arg, exe.UTF8String)) return YES;
+        NSString *path = [@(*arg) stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
+        if (![path.pathExtension.lowercaseString isEqual:@"exe"]) continue;
+        if (path.length > 3 && [path characterAtIndex:1] == ':') {
+            const char *prefix = getenv("WINEPREFIX");
+            if (!prefix) continue;
+            NSString *drive = [path substringToIndex:2].lowercaseString;
+            path = [NSString stringWithFormat:@"%s/dosdevices/%@/%@", prefix, drive, [path substringFromIndex:3]];
+        }
+        if ([path.stringByResolvingSymlinksInPath.lowercaseString hasPrefix:root.lowercaseString]) return YES;
     }
     return NO;
 }
@@ -44,15 +54,8 @@ static void startFrameGen(void) {
 
 __attribute__((constructor)) static void startToolkit(void) {
     @autoreleasepool {
-        const char *app = getenv("SteamAppId") ?: getenv("STEAM_COMPAT_APP_ID");
-        if (!app) return;
-        NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:
-                          @"Library/Application Support/notproton/alloy/games.plist"];
-        NSDictionary *games = [NSDictionary dictionaryWithContentsOfFile:path];
-        NSString *exe = games[@(app)][@"exe"];
-        if (!exe.length) return;
         setLatency();
-        if (!launching(exe)) return;
+        if (!launchingGame()) return;
         fprintf(stderr, "[Toolkit] DXMT_CONFIG=%s\n", getenv("DXMT_CONFIG") ?: "");
         if (!strcmp(getenv("ALLOY_FRAMEGEN") ?: "", "1")) startFrameGen();
     }

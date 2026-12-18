@@ -9,22 +9,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from hooks import ROOT, local
+from hooks import ROOT
 
 HERE = Path(__file__).resolve().parent
 NP = ROOT.parent
 SUPPORT = NP.parent
-STEAM = SUPPORT / 'Steam'
 BUILD = '26.3.0.39832'
 SOURCE = SUPPORT / 'Alloy/Runtimes/alloy-dxmt-dx12-3.0.2-cx26.3-4/wine/lib/wine'
 BASE = NP / f'runners/crossover-{BUILD}/CrossOver/lib/dxmt'
 CORE = '/Applications/Alloy.app/Contents/Frameworks/libAlloyFrameGenCore.dylib'
-LEGACY = {
-    'plugins/alloy-framegen.conf': '3123069601d5ba614c2696bdb7ac3843665fffe1a2cc1039bd3dbc125172dd32',
-    'variants/alloy-metaphor.conf': 'ff39c2360e4e09b8c8619aa726058475d1d6d9acd87f3269567f2f3536464d99',
-}
-METAPHOR = {'exe': 'METAPHOR.exe', 'saves': 'AppData/Roaming/SEGA/METAPHOR/Steam'}
-PROFILES = ROOT / 'games.plist'
+DEST = NP / 'graphics/alloy-toolkit-3.0.2'
 STATE = ROOT / 'install.plist'
 
 
@@ -46,6 +40,8 @@ def digest(path):
 
 def check_files(files):
     for name, expected in files.items():
+        if not re.fullmatch(r'alloy/(?:Toolkit\.dylib|hooks\.py|backup|cache|games\.plist)|(?:plugins|variants)/alloy-[a-z0-9-]+\.conf', name):
+            raise SystemExit(f'Unexpected managed file: {name}')
         path = NP / name
         if path.is_symlink() or not path.is_file() or digest(path) != expected:
             raise SystemExit(f'Unexpected or missing file: {path}')
@@ -73,32 +69,10 @@ def graphics(dest):
             raise SystemExit(f'Graphics file differs: {name}')
 
 
-def descriptors(games, variant, dest):
-    apps = '\n'.join('apps = ' + app for app in games)
-    saves = '\n'.join('apps = ' + app for app, g in games.items() if g.get('saves'))
-    conf = (HERE / 'controls.conf').read_text()
-    if not saves:
-        conf = conf.split('[NOTPROTON_ALLOY_BACKUP]')[0]
-    conf = conf.replace('@APPS@', apps).replace('@SAVES@', saves).replace('@VARIANT@', variant)
-    runner = f"""[{variant}]
-label = Alloy DXMT 3.0.2
-src = {dest.relative_to(Path.home())}
-dst = lib/dxmt
-build = {BUILD}
-{apps}
-"""
-    return conf.encode(), runner.encode()
-
-
-def install(games):
+def install():
     previous = plistlib.loads(STATE.read_bytes()) if STATE.exists() else {}
-    legacy = (NP / 'variants/alloy-metaphor.conf').exists()
-    variant = 'alloy-metaphor' if legacy else 'alloy-toolkit'
-    dest = NP / f'graphics/{variant}-3.0.2'
-    known = previous or (LEGACY if legacy else {})
-    check_files(known)
+    check_files(previous)
     subprocess.run(['codesign', '--verify', CORE], check=True)
-    conf, runner = descriptors(games, variant, dest)
     with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / 'Toolkit.dylib'
         subprocess.run(['clang', '-Wall', '-Werror', '-arch', 'x86_64', '-mmacosx-version-min=15.0',
@@ -112,54 +86,53 @@ exec /usr/bin/arch -arm64 /usr/bin/python3 -I "${0%/*}/hooks.py" "${0##*/}" "$@"
             'alloy/Toolkit.dylib': lib.read_bytes(),
             'alloy/hooks.py': (HERE / 'hooks.py').read_bytes(),
             'alloy/backup': hook, 'alloy/cache': hook,
-            'alloy/games.plist': plistlib.dumps(games),
-            f'variants/{variant}.conf': runner,
-            'plugins/alloy-framegen.conf' if legacy else 'plugins/alloy-toolkit.conf': conf,
+            'variants/alloy-toolkit.conf': (HERE / 'variant.conf').read_bytes(),
+            'plugins/alloy-toolkit.conf': (HERE / 'controls.conf').read_bytes(),
         }
+    retired = previous.keys() - files.keys()
     for name in files:
-        if name not in known and ((NP / name).exists() or (NP / name).is_symlink()):
+        if name not in previous and ((NP / name).exists() or (NP / name).is_symlink()):
             raise SystemExit(f'Cannot replace unrecognized file: {name}')
-    graphics(dest)
-    if legacy and not previous:
-        for name in LEGACY:
-            write(ROOT / 'Original' / name, (NP / name).read_bytes())
+    graphics(DEST)
+    for name in retired:
+        write(ROOT / 'Previous' / name, (NP / name).read_bytes(), 0o600)
     for name, data in files.items():
-        write(NP / name, data, 0o755 if name.startswith('alloy/') and not name.endswith('.plist') else 0o644)
+        write(NP / name, data, 0o755 if name in ('alloy/backup', 'alloy/cache', 'alloy/Toolkit.dylib') else 0o644)
+    for name in retired:
+        (NP / name).unlink()
     write(STATE, plistlib.dumps({n: hashlib.sha256(d).hexdigest() for n, d in files.items()}))
-    print('Installed for', ', '.join(games), 'using', variant)
+    print('Installed for all compatible games. Restart Steam to refresh Compatibility.')
 
 
 def check():
-    files = plistlib.loads(STATE.read_bytes())
-    check_files(files)
+    check_files(plistlib.loads(STATE.read_bytes()))
     subprocess.run(['codesign', '--verify', str(ROOT / 'Toolkit.dylib')], check=True)
     subprocess.run(['codesign', '--verify', CORE], check=True)
-    for app, profile in plistlib.loads(PROFILES.read_bytes()).items():
+    print('Alloy Performance Toolkit installed for all compatible games.')
+    apps = {p.name for base in (NP / 'launchers', ROOT / 'Backups', ROOT / 'Shaders')
+            for p in base.glob('*') if p.is_dir() and p.name.isdecimal()}
+    for app in sorted(apps):
         saves = list((ROOT / 'Backups' / app).glob('*.zip'))
-        cached = list((ROOT / 'Shaders' / app).glob('*.db'))
-        print(app, profile['exe'], 'save archives:', len(saves), 'shader databases:', len(cached))
+        cached = list((ROOT / 'Shaders' / app).rglob('*.db'))
         log = NP / 'launchers' / app / 'notproton-wine.log'
-        if log.exists():
-            lines = log.read_text(errors='replace').splitlines()
-            for key in ('Found config env:', '[Alloy] Frame generation: game '):
-                print(next((l for l in reversed(lines) if key in l), 'No recent log entry for ' + key))
+        latest = {}
+        if log.is_file():
+            with log.open(errors='replace') as f:
+                for line in f:
+                    for key in ('[Toolkit] DXMT_CONFIG=', '[Alloy] Frame generation: game '):
+                        if key in line:
+                            latest[key] = line.strip()
+        if saves or cached or latest:
+            print(app, 'save archives:', len(saves), 'shader databases:', len(cached))
+            for line in latest.values():
+                print(line)
 
 
 def rollback():
     files = plistlib.loads(STATE.read_bytes())
     check_files(files)
     for name in files:
-        if name.startswith(('plugins/', 'variants/')):
-            original = ROOT / 'Original' / name
-            if original.exists() and name in LEGACY and digest(original) == LEGACY[name]:
-                write(NP / name, original.read_bytes())
-            elif name in LEGACY:
-                raise SystemExit('Original descriptor missing or changed')
-            else:
-                (NP / name).unlink()
-    for name in files:
-        if name.startswith('alloy/'):
-            (NP / name).unlink()
+        (NP / name).unlink()
     STATE.unlink()
     print('Toolkit disabled. Save archives and shader copies retained.')
 
@@ -167,38 +140,9 @@ def rollback():
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description='Alloy Performance Toolkit for NotProton')
-    commands = parser.add_subparsers(dest='action', required=True)
-    for name in ('install', 'check', 'rollback'):
-        commands.add_parser(name)
-    add = commands.add_parser('add')
-    add.add_argument('appid')
-    add.add_argument('exe', type=Path)
-    add.add_argument('--saves', help='Folder relative to the Wine steamuser folder')
-    args = parser.parse_args()
-    if args.action == 'check':
-        return check()
-    if args.action == 'rollback':
-        return rollback()
-    games = plistlib.loads(PROFILES.read_bytes()) if PROFILES.exists() else {'2679460': METAPHOR}
-    if args.action == 'add':
-        if not re.fullmatch('[1-9][0-9]{0,9}', args.appid) or not re.fullmatch(r'[^/\\\r\n]+\.exe', args.exe.name, re.I):
-            parser.error('Expected numeric Steam app ID and game executable')
-        with args.exe.open('rb') as f:
-            if f.read(2) != b'MZ':
-                parser.error('Expected Windows executable')
-            f.seek(60)
-            f.seek(int.from_bytes(f.read(4), 'little'))
-            if f.read(6) != b'PE\0\0\x64\x86':
-                parser.error('Expected x86-64 Windows game')
-        games[args.appid] = {'exe': args.exe.name}
-        if args.saves:
-            if len(Path(args.saves).parts) < 2:
-                parser.error('Expected a game-specific save folder')
-            local(Path.home(), args.saves)
-            games[args.appid]['saves'] = args.saves
-    if len(games) > 16:
-        parser.error('NotProton supports 16 games per variant')
-    install(games)
+    actions = {'install': install, 'check': check, 'rollback': rollback}
+    parser.add_argument('action', choices=actions)
+    actions[parser.parse_args().action]()
 
 
 if __name__ == '__main__':

@@ -1,34 +1,20 @@
 # Alloy Performance Toolkit
 
-Per-game controls for Windows games launched from Mac Steam through NotProton. Uses the installed Alloy DXMT libraries with CrossOver's Wine runner. The project includes no game files, saves, or proprietary runtimes.
+Adds frame generation, input latency, shader caching and local save backups to the Compatibility tab in Mac Steam. The toolkit uses Alloy's DXMT libraries with the NotProton CrossOver runner. No game files, runtime binaries or saves are bundled.
 
-## Configure in Steam
+Install once. The controls appear automatically for existing and future games on the supported runner. Steam remembers each game's choices independently. A new game starts with the toolkit features off.
 
-After [installation](#install-and-extend), configure each game in the Mac Steam client.
+## Requirements
 
-1. In **Library**, right-click **Metaphor: ReFantazio** and choose **Properties → Compatibility**.
-2. Select **NotProton 26.3** (Rosetta). Under **Graphics**, select **Alloy DXMT 3.0.2** to see frame generation, input latency and shader caching.
-3. Scroll down in **Compatibility** to **Alloy Performance Toolkit** for **Back up saves automatically**.
-4. Restart the game to apply changes. If the controls are missing after installation, fully quit Steam and reopen it.
+- Apple silicon, macOS 15 or later and Apple's command line tools
+- NotProton 1.3.1 with the CrossOver 26.3.0.39832 Rosetta runner installed
+- Alloy 3.0.2 in Applications with its DXMT runtime installed
 
-| Control | Starting point on a 120 Hz Mac | What it changes |
-| --- | --- | --- |
-| Alloy Input Latency | Low (1 frame) | Limits how far the CPU can queue work ahead of the GPU. Try Standard (2 frames) if motion looks uneven. Game default removes the override. |
-| Alloy Frame Generation | Smooth | Inserts extra frames. Low delay favors immediate input response. Off leaves the queue setting intact. |
-| Keep Alloy shader cache | On | Restores missing DXMT databases and a missing Metal cache folder before launch. Refreshes the persistent copies on successful exit. |
-| Back up saves automatically | On | Under Alloy Performance Toolkit. Archives the configured save folder before launch and after exit. |
-| DXMT Frame Rate Limit | 60 FPS | Caps the frames the game renders. Alloy can add more when the display and GPU have room. |
-| MSync | On | Enables synchronization in the Wine runner. |
-| MetalFX Upscaling | Off | Try upscaling from a lower game resolution if rendered FPS struggles. |
-| Metal HUD | Optional | Displays performance during play. |
+The graphics features target x86-64 Windows DirectX 10/11 games. Native Mac games, FEX and DirectX 12 are outside the tested setup. Use only with trusted games that allow plugins. Avoid anti-cheat games.
 
-The last four controls come from NotProton. Frame generation may pause automatically. Run `./toolkit.py check` for the latest DXMT settings, Alloy frame counts and backup counts. “Made” counts generated frames. “Shown” counts frames actually displayed. The startup logs do not measure controller latency.
+## Install
 
-## Install and extend
-
-The toolkit targets macOS 15 or later on Apple silicon. The tested setup uses the Apple command line tools, NotProton 1.3.1 (Rosetta), CrossOver 26.3.0.39832 and Alloy 3.0.2 in Applications. Install the matching runtimes first. Use only with trusted offline games that allow plugins. Avoid anti-cheat games.
-
-Quit Steam before installing. In Terminal, run the following commands.
+Quit Steam, then run these commands in Terminal.
 
 ```sh
 git clone https://github.com/woahitsraj/alloy-performance-toolkit.git
@@ -37,28 +23,44 @@ cd alloy-performance-toolkit
 ./toolkit.py check
 ```
 
-The installer registers Metaphor and preserves the previous variant ID on upgrades. Other titles require explicit registration. For another x86-64 Windows DirectX 10/11 game, substitute its Steam App ID, actual rendering executable, and optional save folder.
+To upgrade an existing checkout, quit Steam, run `git pull --ff-only` and rerun `./toolkit.py install`. The installer retires the old game list. Earlier backup archives remain readable. If you had a custom save folder, verify that the new automatic detection includes it.
 
-```sh
-./toolkit.py add APPID "/path/to/Game.exe" --saves "AppData/Roaming/Studio/Game/Saves"
-```
+## Configure in Steam
 
-The save path is relative to the game's Wine `drive_c/users/steamuser`. Choose only a dedicated, unlinked folder. Omit `--saves` to hide backups for that game. Registration supports up to 16 games. Reopen Steam and select NotProton 26.3 with DXMT. Enabling a toolkit graphics control requests the Alloy variant automatically on DXMT. With D3DMetal selected, those controls are inactive. Only Metaphor has been tested in-game.
+1. In **Library**, right-click a game and choose **Properties → Compatibility**.
+2. Select **NotProton 26.3** (Rosetta). Under **Graphics**, select **Alloy DXMT 3.0.2**. Enabling a toolkit graphics option on regular DXMT also requests the Alloy variant.
+3. Choose the options you want. Scroll down to **Alloy Performance Toolkit** for **Back up saves automatically**.
+4. Restart the game to apply changes. If the controls are missing after installation, fully quit Steam and reopen it.
 
-## Recover a save
+| Control | Suggested starting point on a 120 Hz display | Effect |
+| --- | --- | --- |
+| Alloy Input Latency | Low (1 frame) | Limits work queued ahead of the GPU. Try Standard (2 frames) for uneven pacing. Game default removes the override. |
+| Alloy Frame Generation | Smooth | Inserts intermediate frames. Low delay favors responsiveness. Off leaves the queue setting intact. |
+| Keep Alloy shader cache | On | Restores missing DXMT databases and a missing Metal cache directory before launch. Updates the copies on successful exit. |
+| Back up saves automatically | On | Checks the current game's Wine prefix before launch and after exit. Retains three changed snapshots. |
+| DXMT Frame Rate Limit | 60 FPS | Caps the game's real frames. Alloy can display extra frames when there is room. |
+| MSync | On | Enables synchronization in the Wine runner. |
+| MetalFX Upscaling | Off | Try upscaling from a lower resolution if the game struggles. |
+| Metal HUD | Optional | Shows performance while playing. |
 
-1. Quit the game and let Steam Cloud finish. Quit Steam. Keep a separate copy of your current saves.
-2. In Finder, press **Shift-Command-G** and enter `~/Library/Application Support/notproton/alloy/Backups/2679460`. Each ZIP contains a snapshot including the Steam account subfolder. The newest timestamp sorts last. The toolkit retains three changed snapshots.
-3. Extract to a separate folder. Copy only the needed save slots into the matching account folder under `~/Library/Application Support/Steam/steamapps/compatdata/2679460/pfx/drive_c/users/steamuser/AppData/Roaming/SEGA/METAPHOR/Steam`. Confirm the intended version if Steam Cloud asks about a conflict.
+The last four controls come from NotProton. Frame generation may pause automatically. Run `./toolkit.py check` for the latest logged settings, generated frame counts and archive counts by Steam App ID. “Made” counts generated frames. “Shown” counts displayed frames. These logs do not measure controller latency.
 
-Restoring saves is always manual. Shader copies live in `~/Library/Application Support/notproton/alloy/Shaders`. Shader recovery leaves existing live data alone. If two games share the same executable name, DXMT can share its live cache between them.
+## Automatic detection and recovery
 
-## Switch back
+NotProton supplies the Steam App ID, install directory and launch target. Frame generation checks executable paths within the game's install directory, including nested game executables. Shader copies are grouped by App ID and launch executable in `~/Library/Application Support/notproton/alloy/Shaders`. Launchers that start a different executable can use a separate shader cache. The live DXMT cache can be shared by games with identical executable names.
 
-Turn off backups, caching and frame generation and choose **Game default** for input latency. Clear the frame cap and choose **D3DMetal** with **DLSS** to use the CrossOver D3DMetal preset. With Steam fully quit, `python3 metaphor.py toolkit` applies the preset above and `python3 metaphor.py restore` selects a fixed D3DMetal preset. It does not recover arbitrary previous launch options. This helper accepts only the known Metaphor launch options and one matching Steam account.
+**Check the first ZIP before relying on backups.** The toolkit looks for common save folders, file names, extensions and Steam Auto-Cloud markers in Saved Games, Documents and AppData inside the game's Wine user profile. It skips linked directories and common caches. Unusual formats, saves outside the prefix, registry-only saves and Steam Cloud-only files may be missed. Snapshots can include supporting files such as settings.
 
-To remove the controls, switch back first for every registered game, quit Steam, then run `./toolkit.py rollback`. Upgrades restore the original Metaphor plugin descriptors. Local backup archives, shader copies and the graphics snapshot remain. The helper refuses to replace modified managed files.
+1. Quit the game, let Steam Cloud finish, then quit Steam. Copy your current saves somewhere safe.
+2. In Finder, press **Shift-Command-G** and open `~/Library/Application Support/notproton/alloy/Backups`. Choose the Steam App ID folder. The newest ZIP sorts last.
+3. Extract the ZIP separately. New archives use paths relative to `steamapps/compatdata/<AppID>/pfx/drive_c/users/steamuser` in the game's Steam library. Older archives start at the previously configured save folder. Copy only the files you want to recover into their corresponding locations.
+
+Restoring saves is manual. If Steam Cloud asks which version to keep, check the timestamps carefully.
+
+## Switch back or uninstall
+
+For each game using the toolkit, turn off backups, caching and frame generation, choose **Game default** for input latency and select a standard graphics backend. Switching to D3DMetal hides the DXMT controls. Quit Steam and run `./toolkit.py rollback` to remove the toolkit. Save archives, shader copies and the graphics snapshot remain on disk.
 
 ## Development
 
-Run `/usr/bin/python3 -m unittest -v` to test retention and cache recovery. The native adapter combines the frame queue option with NotProton's existing DXMT settings and locates Metal when the Steam overlay is present. It uses an internal Alloy entry point that may change on updates. The installer uses the local signed Alloy library. See [Alloy](https://github.com/FlakeIdea/alloy) and [NotProton](https://github.com/NotProtonNot/NotProton).
+Run `/usr/bin/python3 -m unittest -v`. The native adapter combines the queue limit with NotProton's DXMT settings and locates Metal when the Steam overlay is present. It uses an internal Alloy entry point that may change on updates. See [Alloy](https://github.com/FlakeIdea/alloy) and [NotProton](https://github.com/NotProtonNot/NotProton).
