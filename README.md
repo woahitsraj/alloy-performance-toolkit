@@ -24,7 +24,7 @@ Use an **Apple silicon Mac running macOS 15 or later**. The toolkit targets x86-
 2. Open **Alloy Performance Toolkit** and click **Install**. The installer checks your setup and registers the plugin in your own NotProton folder. You can keep the installer in Downloads or move it to Applications.
 3. Click **Open Steam** and [configure a game](#configure-in-steam).
 
-**First open** · The current installer is signed with Developer ID and has not been notarized by Apple. If macOS says it cannot verify the app, open **System Settings → Privacy & Security** after trying to launch it. Choose **Open Anyway** only if you trust this release. See [Apple’s guidance](https://support.apple.com/en-us/102445). Stop if macOS reports malware or a damaged app.
+**First open** · The release installer is signed with Developer ID and notarized by Apple. macOS may still ask you to confirm that you want to open a downloaded app.
 
 ### Update
 
@@ -85,7 +85,7 @@ This creates an ad hoc signed app and ZIP in `build/`. Tests use a temporary Not
 
 ### Publishing a release
 
-On the signing Mac, start with a clean checkout of the published main branch. Authenticate the GitHub CLI and set `SIGN_ID` to the Developer ID Application identity. For notarization, configure a Keychain profile with `xcrun notarytool store-credentials` and set `NOTARY_PROFILE` to its name. Without a profile the release notes disclose the first-open warning.
+On the signing Mac, start with a clean checkout of the published main branch. Authenticate the GitHub CLI and set `SIGN_ID` to the Developer ID Application identity. For notarization, configure a Keychain profile with `xcrun notarytool store-credentials` and set `NOTARY_PROFILE` to its name. Publishing requires notarization. The installer is stapled before packaging and verified again after extraction.
 
 Run `./scripts/release.sh 0.1.1` with the next version. It signs and tests the build locally, uploads the ZIP and SHA-256 checksum to a draft, and pushes the version tag. [GitHub Actions](.github/workflows/release.yml) verifies the target commit, version, checksum, Developer ID team and architectures, then runs installation tests before publishing. The signing key stays on the Mac. To retry a failed verification, run the Mac installer workflow on main with the existing draft tag. The build inputs must still match that tag. Forks must change the team ID in [the signature check](scripts/test.sh) to their own.
 

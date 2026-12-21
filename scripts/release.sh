@@ -8,6 +8,7 @@ commit=$(git rev-parse HEAD)
 [[ -z "$(git status --porcelain)" && "$(git ls-remote origin refs/heads/main | cut -f1)" == "$commit" ]] ||
   { echo 'Start from a clean checkout of the published main branch.'; exit 1; }
 [[ -n "${SIGN_ID:-}" ]] || { echo 'Set SIGN_ID to your Developer ID Application identity.'; exit 1; }
+: "${NOTARY_PROFILE:?Set NOTARY_PROFILE to a notarytool Keychain profile}"
 ./scripts/build.sh "$version"
 ./scripts/test.sh "$version"
 repo=$(gh repo view --json url --jq .url)
@@ -23,11 +24,7 @@ cat > build/notes.md <<NOTES
 Reopen the installer to uninstall. No Terminal, compiler or Python required. The ZIP includes the plugin and helpers. Third-party apps and graphics libraries are installed separately.
 
 NOTES
-if [[ -n "${NOTARY_PROFILE:-}" ]]; then
-  echo 'Signed with Developer ID and notarized by Apple.' >> build/notes.md
-else
-  echo 'Signed with Developer ID. This build has not been notarized. If macOS cannot verify it, review [Apple’s first-open instructions](https://support.apple.com/en-us/102445) and only proceed if you trust this download.' >> build/notes.md
-fi
+echo 'Signed with Developer ID and notarized by Apple. The installer includes the notarization ticket.' >> build/notes.md
 gh release create "$tag" "build/$zip" "build/$zip.sha256" --draft --target "$commit" \
   --title "Alloy Performance Toolkit $version" --notes-file build/notes.md
 git push origin "$commit:refs/tags/$tag"

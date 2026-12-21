@@ -9,6 +9,7 @@ ditto -x -k build/Alloy-Performance-Toolkit.zip "$tmp"
 app="$tmp/Alloy Performance Toolkit.app"
 codesign --verify --deep --strict "$app"
 if [[ -n "${1:-}" ]]; then
+  xcrun stapler validate "$app"
   [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$1" ]]
   for item in "$app" "$app/Contents/Helpers/Hook" "$app/Contents/Frameworks/Toolkit.dylib"; do
     codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "7HF3FFL9S6"' "$item"
