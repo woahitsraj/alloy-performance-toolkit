@@ -18,5 +18,5 @@ fi
 lipo "$app/Contents/Frameworks/Toolkit.dylib" -verify_arch x86_64
 lipo "$app/Contents/Helpers/Hook" -verify_arch arm64
 lipo "$app/Contents/MacOS/Installer" -verify_arch arm64
-swiftc -target arm64-apple-macos15.0 -swift-version 6 -parse-as-library Sources/{Common,Installation,Hooks}.swift scripts/Smoke.swift -o "$tmp/smoke"
+swiftc -target "$(uname -m)-apple-macos15.0" -swift-version 6 -parse-as-library Sources/{Common,Installation,Hooks}.swift scripts/Smoke.swift -o "$tmp/smoke"
 "$tmp/smoke" "$app/Contents"

@@ -14,13 +14,12 @@ permissions:
 
 jobs:
   verify:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     env:
       TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - name: Check release commit and download published files
         env:
@@ -28,7 +27,9 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           commit=$(gh release view "$TAG" --json isDraft,targetCommitish --jq 'select(.isDraft == false) | .targetCommitish')
-          [[ "$commit" == "$(git rev-parse HEAD)" ]]
+          git fetch --no-tags origin "refs/tags/$TAG"
+          [[ "$commit" == "$(git rev-parse FETCH_HEAD^{commit})" ]]
+          git restore --source="$commit" -- Sources scripts/Smoke.swift
           gh release download "$TAG" --dir build --pattern 'Alloy-Performance-Toolkit.zip*'
       - name: Verify published installer, notarization and installation
         run: ./scripts/test.sh "${TAG#v}"

@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,7 +29,7 @@ jobs:
     if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     permissions:
       contents: write
     steps:
