@@ -1,0 +1,34 @@
+name: Verify published release
+run-name: Verify published ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (e.g. v0.1.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Check release commit and download published files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          commit=$(gh release view "$TAG" --json isDraft,targetCommitish --jq 'select(.isDraft == false) | .targetCommitish')
+          [[ "$commit" == "$(git rev-parse HEAD)" ]]
+          gh release download "$TAG" --dir build --pattern 'Alloy-Performance-Toolkit.zip*'
+      - name: Verify published installer, notarization and installation
+        run: ./scripts/test.sh "${TAG#v}"
