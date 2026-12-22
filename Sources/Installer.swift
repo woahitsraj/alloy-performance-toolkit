@@ -27,7 +27,7 @@ struct Installer {
         app.activate(ignoringOtherApps: true)
         let installed = installation.installed
         let choice = alert("Alloy Performance Toolkit \(version)",
-            "Add frame generation, input latency controls, shader caching and save backups to Steam for all compatible games.\n\nRequires NotProton with CrossOver 26.3 Rosetta and Alloy 3.0.2. Your games and saves stay in place.",
+            "Add frame generation, input latency controls, shader caching and save backups to Steam for all compatible games.\n\nRequires NotProton with CrossOver 26.3 Rosetta and Alloy 3.x. Your games and saves stay in place.",
             installed ? ["Update", "Uninstall…", "Cancel"] : ["Install", "Cancel"])
         let remove = installed && choice == .alertSecondButtonReturn
         guard choice == .alertFirstButtonReturn || remove else { return }
@@ -45,7 +45,7 @@ struct Installer {
             try installation.apply(remove: remove)
             let title = remove ? "Toolkit removed" : "Toolkit \(installed ? "updated" : "installed")"
             let detail = remove ? "Reopen Steam to refresh your Compatibility settings." :
-                "In Steam, right-click a game and open Properties → Compatibility. Choose NotProton 26.3 (Rosetta), then Alloy DXMT 3.0.2 under Graphics.\n\nFeatures start off for new games. Reopen this app to update or uninstall."
+                "In Steam, right-click a game and open Properties → Compatibility. Choose NotProton 26.3 (Rosetta), then Alloy DXMT under Graphics.\n\nFeatures start off for new games. Reopen this app to update or uninstall."
             if alert(title, detail, ["Done", "Open Steam"]) == .alertSecondButtonReturn,
                let steam = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.valvesoftware.steam") {
                 NSWorkspace.shared.open(steam)

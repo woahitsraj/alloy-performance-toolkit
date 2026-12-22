@@ -16,10 +16,12 @@ zip=Alloy-Performance-Toolkit.zip
 cat > build/notes.md <<NOTES
 **[Download the Mac installer]($repo/releases/download/$tag/$zip)** · Apple silicon · macOS 15+
 
-1. [Set up NotProton, CrossOver 26.3 Rosetta and Alloy 3.0.2]($repo/blob/$tag/README.md#install).
+The installer finds the newest complete Alloy 3.x DXMT engine for CrossOver 26.3. If you saw a missing **winemetal.so** error after Alloy setup, try this installer with your existing download.
+
+1. [Set up NotProton, CrossOver 26.3 Rosetta and Alloy 3.x]($repo/blob/$tag/README.md#install).
 2. Finish any games, wait for Steam Cloud to sync, and quit Steam.
 3. Unzip the download, open **Alloy Performance Toolkit** and click **Install** or **Update**.
-4. In Steam, open **Properties → Compatibility** for a game and select **NotProton 26.3 → Alloy DXMT 3.0.2**.
+4. In Steam, open **Properties → Compatibility** for a game and select **NotProton 26.3 → Alloy DXMT**.
 
 Reopen the installer to uninstall. No Terminal, compiler or Python required. The ZIP includes the plugin and helpers. Third-party apps and graphics libraries are installed separately.
 

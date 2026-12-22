@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import CryptoKit
 import Foundation
+import MachO
 
 struct Installation {
     let support: URL
@@ -31,14 +32,41 @@ struct Installation {
         return hashes
     }
 
-    func graphics() throws {
-        let source = support.appendingPathComponent("Alloy/Runtimes/alloy-dxmt-dx12-3.0.2-cx26.3-4/wine/lib/wine")
+    func engine(files: [String]) throws -> (source: URL, version: String, folder: String) {
+        let runtimes = support.appendingPathComponent("Alloy/Runtimes")
+        let packages = (try? fm.contentsOfDirectory(atPath: runtimes.path)) ?? []
+        for package in packages.sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) {
+            guard let match = package.wholeMatch(of: /alloy-dxmt-dx12-((3\.[0-9]+(?:\.[0-9]+)?)-cx26\.3-[0-9]+)/),
+                  match.2.compare("3.0.2", options: .numeric) != .orderedAscending,
+                  let source = try? runtimes.local("\(package)/wine/lib/wine") else { continue }
+            let complete = files.allSatisfy { name in
+                guard let input = try? source.local(name),
+                      let file = try? FileHandle(forReadingFrom: input) else { return false }
+                defer { try? file.close() }
+                if name.hasSuffix(".so") {
+                    let size = MemoryLayout<mach_header_64>.size
+                    guard let data = try? file.read(upToCount: size), data.count == size else { return false }
+                    let header = data.withUnsafeBytes { $0.loadUnaligned(as: mach_header_64.self) }
+                    return header.magic == MH_MAGIC_64 && header.cputype == CPU_TYPE_X86_64 && header.filetype == MH_DYLIB
+                }
+                guard (try? file.seek(toOffset: 64)) != nil else { return false }
+                return (try? file.read(upToCount: 16)) == Data("Wine builtin DLL".utf8)
+            }
+            if complete {
+                let folder = match.1 == "3.0.2-cx26.3-4" ? "3.0.2" : String(match.1)
+                return (source, String(match.2), folder)
+            }
+        }
+        throw Failure("No complete Alloy 3.x DXMT engine for CrossOver 26.3 was found in \(runtimes.path). Open Alloy and finish Setup → Install Everything. If you use an external drive, make sure it’s connected.")
+    }
+
+    func graphics(template: String) throws -> Data {
         let base = np.appendingPathComponent("runners/crossover-26.3.0.39832/CrossOver/lib/dxmt")
         guard base.appendingPathComponent("x86_64-windows/d3d11.dll").exists else {
             throw Failure("In NotProton, install the CrossOver 26.3.0.39832 Rosetta runner first.")
         }
         guard core.exists, (try? run("codesign", ["--verify", core.path])) != nil else {
-            throw Failure("Install Alloy 3.0.2 in Applications. Its frame generation library is missing or has an invalid signature.")
+            throw Failure("Install Alloy 3.x in Applications. Its frame generation library is missing or has an invalid signature.")
         }
         var names = ["x86_64-unix/winemetal.so"]
         for arch in ["x86_64-windows", "i386-windows"] {
@@ -47,21 +75,11 @@ struct Installation {
                 if base.appendingPathComponent(name).exists { names.append(name) }
             }
         }
+        let selected = try engine(files: names)
         var missing: [(URL, URL)] = []
         for name in names {
-            let input = source.appendingPathComponent(name)
-            guard input.exists else {
-                throw Failure("Open Alloy 3.0.2 and choose Setup → Install Everything. The engine is missing \(name).")
-            }
-            if name.hasSuffix(".dll") {
-                let file = try FileHandle(forReadingFrom: input)
-                defer { try? file.close() }
-                try file.seek(toOffset: 64)
-                guard try file.read(upToCount: 16) == Data("Wine builtin DLL".utf8) else {
-                    throw Failure("Incompatible Alloy graphics library \(name).")
-                }
-            }
-            let output = try np.local("graphics/alloy-toolkit-3.0.2/\(name)")
+            let input = try selected.source.local(name)
+            let output = try np.local("graphics/alloy-toolkit-\(selected.folder)/\(name)")
             if output.exists {
                 guard try input.checksum() == output.checksum() else {
                     throw Failure("The graphics file at \(output.path) differs from Alloy's copy. It was left in place.")
@@ -78,6 +96,8 @@ struct Installation {
             guard try input.checksum() == temp.checksum() else { throw Failure("Graphics copy failed verification.") }
             try fm.moveItem(at: temp, to: output)
         }
+        return Data(template.replacingOccurrences(of: "@VERSION@", with: selected.version)
+            .replacingOccurrences(of: "@FOLDER@", with: selected.folder).utf8)
     }
 
     func apply(remove: Bool) throws {
@@ -95,9 +115,12 @@ struct Installation {
                 originals[name] = try Data(contentsOf: file)
             }
         }
-        let data = try next.mapValues { try Data(contentsOf: contents.appendingPathComponent($0)) }
+        var data = try next.mapValues { try Data(contentsOf: contents.appendingPathComponent($0)) }
         if !remove {
-            try graphics()
+            let variant = "variants/alloy-toolkit.conf"
+            if let template = data[variant] {
+                data[variant] = try graphics(template: String(decoding: template, as: UTF8.self))
+            }
             for name in previous.keys where next[name] == nil {
                 let archive = try np.local("alloy/Previous/\(name)")
                 try archive.deletingLastPathComponent().createDirectory()

@@ -15,7 +15,7 @@ Use an **Apple silicon Mac running macOS 15 or later**. The toolkit targets x86-
 ### 1. Prepare your Mac
 
 1. Install [Steam for Mac](https://store.steampowered.com/about/), [CrossOver 26.3](https://www.codeweavers.com/crossover) and [NotProton 1.3.1](https://github.com/NotProtonNot/NotProton/releases/tag/v1.3.1). Complete NotProton setup with the **CrossOver 26.3.0.39832 Rosetta** runner. Check that the runner appears in Steam under **Settings → Compatibility**.
-2. Download [Alloy 3.0.2](https://github.com/FlakeIdea/alloy/releases/tag/v3.0.2) and put `Alloy.app` in `/Applications`. Open Alloy and choose **Setup → Install Everything** to download its engine and set up Rosetta. The installer looks for the `alloy-dxmt-dx12-3.0.2-cx26.3-4` runtime. Keep Alloy installed. You can skip installing Windows Steam and adding games in Alloy.
+2. Download [Alloy 3.x](https://github.com/FlakeIdea/alloy/releases/latest) and put `Alloy.app` in `/Applications`. Open Alloy and choose **Setup → Install Everything** to download its engine and set up Rosetta. The toolkit picks the newest complete Alloy 3.x DXMT engine for CrossOver 26.3 (3.0.2 or later). After an engine upgrade, reopen the toolkit and click **Update** to use it. Keep Alloy installed. You can skip installing Windows Steam and adding games in Alloy.
 3. Close any games, wait for Steam Cloud to finish syncing, then choose **Steam → Quit Steam**.
 
 ### 2. Install the plugin
@@ -32,14 +32,14 @@ Quit Steam, [download the latest installer](https://github.com/woahitsraj/alloy-
 
 ### Troubleshooting
 
-- **Missing Alloy library or runtime**. Put Alloy 3.0.2 in Applications and let **Setup → Install Everything** finish.
+- **Missing Alloy library or runtime**. Put Alloy 3.x in Applications and let **Setup → Install Everything** finish. If an older toolkit reports that winemetal.so is missing after setup, use the latest toolkit installer. Reconnect any external drive that holds your runtimes.
 - **Missing NotProton CrossOver runner**. Check the build and Rosetta selection in NotProton. Installing CrossOver by itself does not create the runner.
 - **No Alloy controls**. Fully quit and reopen Steam. Check that the game uses the Windows version and the supported NotProton runner. Choose DXMT under **Graphics** to reveal the graphics controls.
 
 ## Configure in Steam
 
 1. In **Library**, right-click a game and choose **Properties → Compatibility**.
-2. If needed, enable **Force the use of a specific Steam Play compatibility tool**. Select **NotProton 26.3** (Rosetta). Switching a native Mac title to its Windows version can trigger a download. Under **Graphics**, select **Alloy DXMT 3.0.2**. Enabling a toolkit graphics option on regular DXMT also requests the Alloy variant.
+2. If needed, enable **Force the use of a specific Steam Play compatibility tool**. Select **NotProton 26.3** (Rosetta). Switching a native Mac title to its Windows version can trigger a download. Under **Graphics**, select **Alloy DXMT**. Enabling a toolkit graphics option on regular DXMT also requests the Alloy variant.
 3. Choose the options you want. Scroll down to **Alloy Performance Toolkit** for **Back up saves automatically**.
 4. Restart the game to apply changes. If the controls are missing after installation, fully quit Steam and reopen it.
 
